@@ -1,0 +1,11 @@
+﻿flowchart TD
+    A["Flutter Client<br/>Login, Dashboard, Calendar, Logs"]
+    B["Laravel REST API<br/>Authentication and Appointment Management"]
+    C["Laravel Sanctum<br/>Bearer Token Authentication"]
+    D[("SQLite Database<br/>Users, Appointments, Reminder Logs")]
+
+    A -->|"HTTP Requests"| B
+    B --> C
+    C -->|"Authorize Requests"| B
+    B -->|"Read and Write"| D
+    B -->|"JSON Responses"| A

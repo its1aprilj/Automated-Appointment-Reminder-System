@@ -1,0 +1,285 @@
+﻿openapi: 3.0.3
+info:
+  title: Automated Appointment Reminder System API
+  version: 1.0.0
+  description: >
+    REST API for user authentication, appointment management,
+    reminder scheduling, cancellation, rescheduling, and manual review.
+
+servers:
+  - url: http://127.0.0.1:8000/api
+    description: Local Laravel development server
+
+tags:
+  - name: Authentication
+  - name: Appointments
+
+paths:
+  /register:
+    post:
+      tags: [Authentication]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation]
+              properties:
+                name:
+                  type: string
+                  maxLength: 255
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                password_confirmation:
+                  type: string
+      responses:
+        '201':
+          description: Registration successful; returns user and token
+        '422':
+          description: Validation error
+
+  /login:
+    post:
+      tags: [Authentication]
+      summary: Log in an existing user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Login successful; returns user and token
+        '422':
+          description: Invalid credentials or validation error
+
+  /user:
+    get:
+      tags: [Authentication]
+      summary: Get the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Authenticated user information
+        '401':
+          description: Unauthenticated
+
+  /logout:
+    post:
+      tags: [Authentication]
+      summary: Log out the current user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logout successful
+        '401':
+          description: Unauthenticated
+
+  /appointments:
+    get:
+      tags: [Appointments]
+      summary: List appointments accessible to the user
+      description: Admins can view all appointments. Regular users can only view their own.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of appointments with reminder logs
+        '401':
+          description: Unauthenticated
+
+    post:
+      tags: [Appointments]
+      summary: Create an appointment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - service
+                - destination
+                - appointment_at
+                - reminder_at
+              properties:
+                name:
+                  type: string
+                  maxLength: 120
+                service:
+                  type: string
+                  maxLength: 160
+                destination:
+                  type: string
+                  maxLength: 255
+                appointment_at:
+                  type: string
+                  format: date-time
+                reminder_at:
+                  type: string
+                  format: date-time
+                  description: Must be before appointment_at.
+                simulation_mode:
+                  type: string
+                  enum: [success, transient, permanent]
+                  default: success
+      responses:
+        '201':
+          description: Appointment created successfully
+        '401':
+          description: Unauthenticated
+        '422':
+          description: Validation error
+
+  /appointments/{appointment}:
+    parameters:
+      - name: appointment
+        in: path
+        required: true
+        description: Appointment ID
+        schema:
+          type: integer
+    get:
+      tags: [Appointments]
+      summary: View a specific appointment
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Appointment details and reminder logs
+        '401':
+          description: Unauthenticated
+        '403':
+          description: User is not authorized to access this appointment
+        '404':
+          description: Appointment not found
+
+  /appointments/{appointment}/schedule:
+    parameters:
+      - name: appointment
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [Appointments]
+      summary: Schedule or reschedule an appointment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appointment_at, reminder_at]
+              properties:
+                appointment_at:
+                  type: string
+                  format: date-time
+                  description: Must be in the future.
+                reminder_at:
+                  type: string
+                  format: date-time
+                  description: Must be in the future and before appointment_at.
+      responses:
+        '200':
+          description: Appointment rescheduled successfully
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Unauthorized appointment access
+        '404':
+          description: Appointment not found
+        '422':
+          description: Invalid dates or appointment cannot be scheduled
+
+  /appointments/{appointment}/cancel:
+    parameters:
+      - name: appointment
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [Appointments]
+      summary: Cancel an appointment
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Appointment cancelled
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Unauthorized appointment access
+        '404':
+          description: Appointment not found
+        '422':
+          description: Delivered or expired appointments cannot be cancelled
+
+  /appointments/{appointment}/resolve-review:
+    parameters:
+      - name: appointment
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [Appointments]
+      summary: Resolve a manual-review appointment
+      description: Administrator-only operation.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolution]
+              properties:
+                resolution:
+                  type: string
+                  minLength: 5
+                  maxLength: 1000
+                simulation_mode:
+                  type: string
+                  enum: [success, transient, permanent]
+      responses:
+        '200':
+          description: Review resolved or closed because the appointment expired
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Administrator access required
+        '404':
+          description: Appointment not found
+        '422':
+          description: Appointment is not awaiting manual review or validation failed
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum token
