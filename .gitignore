@@ -5,3 +5,6 @@
 **/node_modules/
 **/.dart_tool/
 **/build/
+
+**/local.properties
+**/.env
