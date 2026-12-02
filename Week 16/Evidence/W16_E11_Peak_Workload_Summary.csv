@@ -1,0 +1,7 @@
+Metric,Value
+ConcurrentRequests,15
+SuccessfulRequests,15
+FailedRequests,0
+SuccessRatePercent,100
+AverageResponseMs,1396.53
+LongestResponseMs,2561
